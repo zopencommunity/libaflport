@@ -1,0 +1,484 @@
+diff --git a/crates/build_id2/src/lib.rs b/crates/build_id2/src/lib.rs
+index 2394822..0da8816 100644
+--- a/crates/build_id2/src/lib.rs
++++ b/crates/build_id2/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Based on <https://github.com/alecmocatta/build_id>
+ //! (C) Alec Mocatta <alec@mocatta.net> under license MIT or Apache 2
+ //!
+diff --git a/crates/core_affinity2/src/lib.rs b/crates/core_affinity2/src/lib.rs
+index 3bc48ca..44a5ced 100644
+--- a/crates/core_affinity2/src/lib.rs
++++ b/crates/core_affinity2/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! This crate manages CPU affinities.
+ //!
+ //! ## Example
+@@ -535,7 +536,7 @@ mod haiku {
+     #[expect(clippy::unnecessary_wraps)]
+     pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
+         Ok((0..(usize::from(available_parallelism()?)))
+-            .map(CoreId)
++            .map(|i| CoreId(i))
+             .collect::<Vec<_>>())
+     }
+ }
+@@ -818,7 +819,7 @@ mod apple {
+ 
+     pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
+         Ok((0..(usize::from(available_parallelism()?)))
+-            .map(CoreId)
++            .map(|i| CoreId(i))
+             .collect::<Vec<_>>())
+     }
+ 
+@@ -942,7 +943,7 @@ mod netbsd {
+ 
+     pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
+         Ok((0..(usize::from(available_parallelism()?)))
+-            .map(CoreId)
++            .map(|i| CoreId(i))
+             .collect::<Vec<_>>())
+     }
+ 
+@@ -1040,7 +1041,7 @@ mod openbsd {
+ 
+     pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
+         Ok((0..(usize::from(available_parallelism()?)))
+-            .map(CoreId)
++            .map(|i| CoreId(i))
+             .collect::<Vec<_>>())
+     }
+ 
+@@ -1087,7 +1088,7 @@ mod solaris {
+     #[expect(clippy::unnecessary_wraps)]
+     pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
+         Ok((0..(usize::from(available_parallelism()?)))
+-            .map(CoreId)
++            .map(|i| CoreId(i))
+             .collect::<Vec<_>>())
+     }
+ 
+@@ -1193,3 +1194,27 @@ mod tests {
+         .unwrap();
+     }
+ }
++
++// z/OS Section: no CPU affinity API; report core count via sysconf, affinity ops unsupported.
++
++#[cfg(target_os = "zos")]
++#[inline]
++fn get_core_ids_helper() -> Result<Vec<CoreId>, Error> {
++    let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
++    if n < 1 {
++        return Err(Error::unknown(format!("sysconf(_SC_NPROCESSORS_ONLN) failed: {}", n)));
++    }
++    Ok((0..n as usize).map(|i| CoreId(i)).collect())
++}
++
++#[cfg(target_os = "zos")]
++#[inline]
++fn set_for_current_helper(_core_id: CoreId) -> Result<(), Error> {
++    Err(Error::unsupported("set_for_current is not supported on z/OS"))
++}
++
++#[cfg(target_os = "zos")]
++#[inline]
++fn get_affinity_helper() -> Result<Option<CoreId>, Error> {
++    Ok(None)
++}
+diff --git a/crates/exceptional/src/lib.rs b/crates/exceptional/src/lib.rs
+index b4d0d00..a6d1f5c 100644
+--- a/crates/exceptional/src/lib.rs
++++ b/crates/exceptional/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ /*!
+  * Everything for your exception and signal handling needs
+  */
+diff --git a/crates/fast_rands/src/lib.rs b/crates/fast_rands/src/lib.rs
+index 16b9031..98472c5 100644
+--- a/crates/fast_rands/src/lib.rs
++++ b/crates/fast_rands/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(integer_sign_cast)]
+ //! The fast random number generators of `LibAFL`
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/crates/fast_rands/src/loaded_dice.rs b/crates/fast_rands/src/loaded_dice.rs
+index 48759a7..72b419f 100644
+--- a/crates/fast_rands/src/loaded_dice.rs
++++ b/crates/fast_rands/src/loaded_dice.rs
+@@ -106,7 +106,7 @@ impl LoadedDiceSampler {
+         let index = rand.below_or_zero(len);
+         let coin = rand.next_float();
+         let entry = self.entries[index];
+-        core::hint::select_unpredictable(coin >= entry.prob_of_val, entry.alias, index)
++        if coin >= entry.prob_of_val { entry.alias } else { index }
+     }
+ 
+     /// Create the table for this [`LoadedDiceSampler`] in `O(n)` via Vose's alias method.
+diff --git a/crates/libafl/src/lib.rs b/crates/libafl/src/lib.rs
+index 5c5ae1c..606f761 100644
+--- a/crates/libafl/src/lib.rs
++++ b/crates/libafl/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains, slice_as_chunks, unsigned_is_multiple_of, duration_constructors)]
+ /*!
+ Welcome to `LibAFL`
+ */
+diff --git a/crates/libafl_asan/libafl_asan_layout/src/lib.rs b/crates/libafl_asan/libafl_asan_layout/src/lib.rs
+index 326baf3..37ecc6c 100644
+--- a/crates/libafl_asan/libafl_asan_layout/src/lib.rs
++++ b/crates/libafl_asan/libafl_asan_layout/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![no_std]
+ 
+ use core::fmt::Debug;
+diff --git a/crates/libafl_asan/libafl_asan_libc/src/lib.rs b/crates/libafl_asan/libafl_asan_libc/src/lib.rs
+index 7cae07d..1288869 100644
+--- a/crates/libafl_asan/libafl_asan_libc/src/lib.rs
++++ b/crates/libafl_asan/libafl_asan_libc/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![cfg_attr(not(feature = "test"), no_std)]
+ use core::ffi::{c_char, c_void};
+ #[cfg(all(not(feature = "test"), not(test)))]
+diff --git a/crates/libafl_asan/src/lib.rs b/crates/libafl_asan/src/lib.rs
+index 009d60c..ed0a4e2 100644
+--- a/crates/libafl_asan/src/lib.rs
++++ b/crates/libafl_asan/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! # asan
+ //!
+ //! `asan` is a library intended to be used by a guest running in QEMU to
+diff --git a/crates/libafl_bolts/src/lib.rs b/crates/libafl_bolts/src/lib.rs
+index 3b34db0..c35fae0 100644
+--- a/crates/libafl_bolts/src/lib.rs
++++ b/crates/libafl_bolts/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains, slice_as_chunks, unsigned_is_multiple_of)]
+ /*!
+  * Welcome to `LibAFL_bolts`
+  */
+diff --git a/crates/libafl_build/src/lib.rs b/crates/libafl_build/src/lib.rs
+index c7e2110..775cb27 100644
+--- a/crates/libafl_build/src/lib.rs
++++ b/crates/libafl_build/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![doc = include_str!("../README.md")]
+ #![cfg_attr(
+     not(test),
+diff --git a/crates/libafl_cc/src/lib.rs b/crates/libafl_cc/src/lib.rs
+index bd46d5b..e8b13da 100644
+--- a/crates/libafl_cc/src/lib.rs
++++ b/crates/libafl_cc/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Compiler Wrapper from `LibAFL`
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/crates/libafl_core/src/lib.rs b/crates/libafl_core/src/lib.rs
+index 5b88306..b6fdf78 100644
+--- a/crates/libafl_core/src/lib.rs
++++ b/crates/libafl_core/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ /*!
+  * `LibAFL_core` contains core traits used across all crates, including the [`Error`] enum and various traits.
+  */
+diff --git a/crates/libafl_derive/src/lib.rs b/crates/libafl_derive/src/lib.rs
+index b976874..32a81ff 100644
+--- a/crates/libafl_derive/src/lib.rs
++++ b/crates/libafl_derive/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Derives for `LibAFL`
+ #![doc = include_str!("../README.md")]
+ #![no_std]
+diff --git a/crates/libafl_frida/src/lib.rs b/crates/libafl_frida/src/lib.rs
+index 3d9fd67..20a552b 100644
+--- a/crates/libafl_frida/src/lib.rs
++++ b/crates/libafl_frida/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ /*!
+ The [`Frida`](https://frida.re) executor is a binary-only mode for `LibAFL`.
+ 
+diff --git a/crates/libafl_intelpt/src/lib.rs b/crates/libafl_intelpt/src/lib.rs
+index 85f7ab7..423cf95 100644
+--- a/crates/libafl_intelpt/src/lib.rs
++++ b/crates/libafl_intelpt/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Intel Processor Trace (PT) low level code
+ //!
+ //! This crate interacts with the host kernel to drive Intel PT: on Linux through perf, on Windows
+diff --git a/crates/libafl_libfuzzer/runtime/src/lib.rs b/crates/libafl_libfuzzer/runtime/src/lib.rs
+index 996eae3..e398edc 100644
+--- a/crates/libafl_libfuzzer/runtime/src/lib.rs
++++ b/crates/libafl_libfuzzer/runtime/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! The `LibAFL` `LibFuzzer` runtime, exposing the same functions as the original [`LibFuzzer`](https://llvm.org/docs/LibFuzzer.html).
+ 
+ #![forbid(unexpected_cfgs)]
+diff --git a/crates/libafl_libfuzzer/src/lib.rs b/crates/libafl_libfuzzer/src/lib.rs
+index 7242e36..5bfbde7 100644
+--- a/crates/libafl_libfuzzer/src/lib.rs
++++ b/crates/libafl_libfuzzer/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! `libafl_libfuzzer` offers a "permanent" replacement for the now-deprecated libfuzzer
+ //!
+ //! ## Usage
+diff --git a/crates/libafl_nyx/src/lib.rs b/crates/libafl_nyx/src/lib.rs
+index 6e09b0d..82df442 100644
+--- a/crates/libafl_nyx/src/lib.rs
++++ b/crates/libafl_nyx/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![doc = include_str!("../README.md")]
+ 
+ #[cfg(target_os = "linux")]
+diff --git a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_guest/src/lib.rs b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_guest/src/lib.rs
+index 66f5e29..10a304e 100644
+--- a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_guest/src/lib.rs
++++ b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_guest/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![cfg_attr(not(feature = "test"), no_std)]
+ extern crate alloc;
+ 
+diff --git a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_host/src/lib.rs b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_host/src/lib.rs
+index a1f5cd4..b395e61 100644
+--- a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_host/src/lib.rs
++++ b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_host/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![no_std]
+ extern crate alloc;
+ 
+diff --git a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_nolibc/src/lib.rs b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_nolibc/src/lib.rs
+index 92cc39a..e702eaf 100644
+--- a/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_nolibc/src/lib.rs
++++ b/crates/libafl_qemu/libafl_qemu_asan/libafl_qemu_asan_nolibc/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![no_std]
+ extern crate alloc;
+ 
+diff --git a/crates/libafl_qemu/libafl_qemu_build/src/lib.rs b/crates/libafl_qemu/libafl_qemu_build/src/lib.rs
+index 9942a91..4824c90 100644
+--- a/crates/libafl_qemu/libafl_qemu_build/src/lib.rs
++++ b/crates/libafl_qemu/libafl_qemu_build/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ // #[rustversion::nightly]
+ extern crate alloc;
+ 
+diff --git a/crates/libafl_qemu/libafl_qemu_sys/src/lib.rs b/crates/libafl_qemu/libafl_qemu_sys/src/lib.rs
+index edd0b8f..3bd7eb7 100644
+--- a/crates/libafl_qemu/libafl_qemu_sys/src/lib.rs
++++ b/crates/libafl_qemu/libafl_qemu_sys/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ /*!
+ `libafl_qemu_sys` is the crate exporting C symbols from QEMU.
+ Have a look at `libafl_qemu` for higher-level abstractions.
+diff --git a/crates/libafl_qemu/libvharness_sys/src/lib.rs b/crates/libafl_qemu/libvharness_sys/src/lib.rs
+index 51e17bb..30a08fe 100644
+--- a/crates/libafl_qemu/libvharness_sys/src/lib.rs
++++ b/crates/libafl_qemu/libvharness_sys/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![expect(non_upper_case_globals)]
+ #![expect(non_camel_case_types)]
+ #![expect(non_snake_case)]
+diff --git a/crates/libafl_qemu/src/lib.rs b/crates/libafl_qemu/src/lib.rs
+index 8460691..548aad3 100644
+--- a/crates/libafl_qemu/src/lib.rs
++++ b/crates/libafl_qemu/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Welcome to `LibAFL` QEMU
+ //!
+ //! __Warning__: The documentation is built by default for `x86_64` in `usermode`. To access the documentation of other architectures or `systemmode`, the documentation must be rebuilt with the right features.
+diff --git a/crates/libafl_sugar/src/lib.rs b/crates/libafl_sugar/src/lib.rs
+index b6e0914..6da7fb4 100644
+--- a/crates/libafl_sugar/src/lib.rs
++++ b/crates/libafl_sugar/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Sugar API to simplify the life of users of `LibAFL` that just want to fuzz.
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/crates/libafl_targets/src/lib.rs b/crates/libafl_targets/src/lib.rs
+index 2e2d4d0..9bb5967 100644
+--- a/crates/libafl_targets/src/lib.rs
++++ b/crates/libafl_targets/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! `libafl_targets` contains runtime code, injected in the target itself during compilation.
+ #![doc = include_str!("../README.md")]
+ // Force a newline, otherwise the "feature flags" section doesn't format correctly in the docs
+diff --git a/crates/libafl_tinyinst/src/lib.rs b/crates/libafl_tinyinst/src/lib.rs
+index 13a1e18..92f791a 100644
+--- a/crates/libafl_tinyinst/src/lib.rs
++++ b/crates/libafl_tinyinst/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ /*!
+ The tinyinst module for `LibAFL`.
+ */
+diff --git a/crates/libafl_unicorn/src/lib.rs b/crates/libafl_unicorn/src/lib.rs
+index 7408454..2ffeec6 100644
+--- a/crates/libafl_unicorn/src/lib.rs
++++ b/crates/libafl_unicorn/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![doc = include_str!("../README.md")]
+ /*!
+ This crate provides unicorn emulation for `LibAFL`.
+diff --git a/crates/ll_mp/src/lib.rs b/crates/ll_mp/src/lib.rs
+index 66f94bc..fa8f7db 100644
+--- a/crates/ll_mp/src/lib.rs
++++ b/crates/ll_mp/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains, slice_as_chunks, unsigned_is_multiple_of)]
+ /*!
+ A library for low level message passing
+ 
+diff --git a/crates/minibsod/src/lib.rs b/crates/minibsod/src/lib.rs
+index 09bcbd3..ee3cc31 100644
+--- a/crates/minibsod/src/lib.rs
++++ b/crates/minibsod/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Implements a mini-bsod generator.
+ //! It dumps all important registers and prints a stacktrace.
+ #![doc = include_str!("../README.md")]
+diff --git a/crates/no_std_time/src/lib.rs b/crates/no_std_time/src/lib.rs
+index 4df79d5..3ba656b 100644
+--- a/crates/no_std_time/src/lib.rs
++++ b/crates/no_std_time/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Time functions that can be used on `no_std`
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/crates/nonzero_macros/src/lib.rs b/crates/nonzero_macros/src/lib.rs
+index a186665..2a6ecb7 100644
+--- a/crates/nonzero_macros/src/lib.rs
++++ b/crates/nonzero_macros/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ #![no_std]
+ #![cfg_attr(feature = "document-features", doc = document_features::document_features!())]
+ #![doc = include_str!("../README.md")]
+diff --git a/crates/ownedref/src/lib.rs b/crates/ownedref/src/lib.rs
+index 5cb77cb..e19ed39 100644
+--- a/crates/ownedref/src/lib.rs
++++ b/crates/ownedref/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Wrappers that abstracts references (or pointers) and owned data accesses.
+ //! The serialization is towards owned, allowing to serialize pointers without troubles.
+ #![doc = include_str!("../README.md")]
+diff --git a/crates/serde_anymap/src/lib.rs b/crates/serde_anymap/src/lib.rs
+index da3b8e7..f6b014e 100644
+--- a/crates/serde_anymap/src/lib.rs
++++ b/crates/serde_anymap/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! A map that can retrieve values by type - and is `Serde` serializable.
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/crates/shmem_providers/src/lib.rs b/crates/shmem_providers/src/lib.rs
+index 1fdf879..fbabd04 100644
+--- a/crates/shmem_providers/src/lib.rs
++++ b/crates/shmem_providers/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains, anonymous_pipe, integer_sign_cast, round_char_boundary, new_zeroed_alloc)]
+ //! A generic shared memory region to be used by any functions (queues or feedbacks
+ //! too.)
+ #![doc = include_str!("../README.md")]
+diff --git a/crates/tuple_list_ex/src/lib.rs b/crates/tuple_list_ex/src/lib.rs
+index 35c5c0c..c5d37d7 100644
+--- a/crates/tuple_list_ex/src/lib.rs
++++ b/crates/tuple_list_ex/src/lib.rs
+@@ -1,3 +1,4 @@
++#![feature(let_chains)]
+ //! Compiletime lists/tuples used throughout the `LibAFL` universe
+ #![doc = include_str!("../README.md")]
+ /*! */
+diff --git a/fuzzers/baby/baby_fuzzer/Cargo.toml b/fuzzers/baby/baby_fuzzer/Cargo.toml
+index 1016a8f..c8c288f 100644
+--- a/fuzzers/baby/baby_fuzzer/Cargo.toml
++++ b/fuzzers/baby/baby_fuzzer/Cargo.toml
+@@ -17,13 +17,24 @@ panic = "abort"
+ 
+ [profile.release]
+ panic = "abort"
+-lto = true
++lto = false
+ codegen-units = 1
+ opt-level = 3
+ debug = true
+ 
+ [dependencies]
+ env_logger = "0.11.13"
+-libafl = { path = "../../../crates/libafl", features = ["tui_monitor"] }
++libafl = { path = "../../../crates/libafl" }
+ libafl_bolts = { path = "../../../crates/libafl_bolts" }
+ log = { version = "0.4.35", features = ["release_max_level_info"] }
++
++[patch.crates-io]
++libc = { path = "@RUST_OVERLAYS@/libc-zos" }
++backtrace = { path = "@RUST_OVERLAYS@/backtrace-zos" }
++getrandom = { path = "@RUST_OVERLAYS@/getrandom4-zos" }
++wide = { path = "@RUST_OVERLAYS@/wide-zos" }
++typed-builder = { path = "@RUST_OVERLAYS@/typed-builder-zos" }
++typed-builder-macro = { path = "@RUST_OVERLAYS@/typed-builder-macro-zos" }
++fs2 = { path = "@RUST_OVERLAYS@/fs2-zos" }
++nix = { path = "@RUST_OVERLAYS@/nix-zos" }
++uuid = { path = "@RUST_OVERLAYS@/uuid-zos" }
+diff --git a/fuzzers/baby/baby_fuzzer/src/main.rs b/fuzzers/baby/baby_fuzzer/src/main.rs
+index 41c0643..1ab2fcb 100644
+--- a/fuzzers/baby/baby_fuzzer/src/main.rs
++++ b/fuzzers/baby/baby_fuzzer/src/main.rs
+@@ -32,7 +32,29 @@ fn signals_set(idx: usize) {
+     unsafe { write(SIGNALS_PTR.add(idx), 1) };
+ }
+ 
++#[allow(unused_imports)]
++use libafl_bolts::serdeany::RegistryBuilder;
++
++/// z/OS: the `ctor`-based serdeany autoregistration does not run on z/OS
++/// (link-section constructors are dropped by the GOFF direct-object link),
++/// so all types that end up in the serdeany registry must be registered
++/// manually before the state is created.
++#[inline]
++pub fn zos_register_serdeany() {
++    use libafl::feedbacks::MapFeedbackMetadata;
++    use libafl::corpus::testcase::SchedulerTestcaseMetadata;
++    use libafl::stages::{RetryCountRestartHelper, ExecutionCountRestartHelperMetadata};
++    unsafe {
++        RegistryBuilder::register::<MapFeedbackMetadata<u8>>();
++        RegistryBuilder::register::<SchedulerTestcaseMetadata>();
++        RegistryBuilder::register::<RetryCountRestartHelper>();
++        RegistryBuilder::register::<ExecutionCountRestartHelperMetadata>();
++    }
++}
++
+ pub fn main() {
++    zos_register_serdeany();
++
+     env_logger::init();
+     // The closure that we want to fuzz
+     let mut harness = |input: &BytesInput| {

@@ -1,0 +1,15 @@
+log/
+log.DEV/
+log.STABLE/
+build/
+install/
+.pip-cache/
+.zoslib_hooks/
+lib/
+objflat/
+rust_alloc_shims.*
+
+# Ignore source directories created by zopen-build
+libafl/
+libafl-*/
+lop-env.local

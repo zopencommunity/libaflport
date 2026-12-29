@@ -1,0 +1,314 @@
+# bump: libafl-version /LIBAFL_VERSION="(.*)"/ https://github.com/AFLplusplus/LibAFL.git|*
+LIBAFL_VERSION="0.16.1"
+
+###
+### Build control file for the libafl port
+###
+### RUST LIBRARY FRAMEWORK: LibAFL — Advanced Fuzzing Library.
+### Cross-compiled on LoP (Linux on Power) with IBM's s390x-ibm-zos rustc,
+### linked natively on z/OS with clang++.
+###
+### This port:
+###   1. applies the z/OS patch (patches/zos.patch) to the LibAFL sources,
+###   2. cross-compiles the core workspace (libafl, libafl_bolts,
+###      libafl_core, ll_mp, exceptional, ...) plus the baby_fuzzer demo
+###      for s390x-ibm-zos on LoP,
+###   3. links the `libafl-baby-fuzzer` demo binary natively on z/OS
+###      (proof that the framework runs),
+###   4. installs the PATCHED CRATE SOURCES to share/rust-zos/ so
+###      downstream Rust ports can build fuzzers against LibAFL via
+###      [patch.crates-io].
+###
+### z/OS notes (see patches/README.md for the full list):
+### - rustc 1.86-nightly gaps: feature gates (let_chains,
+###   slice_as_chunks, ...) added to libafl's own crates.
+### - backtrace has no z/OS support (_Unwind) -> stubbed overlay.
+### - nix has no z/OS target -> nix-zos overlay (errno consts from the
+###   AIX block, z/OS errno accessor _Errno()).
+### - core_affinity2: no CPU affinity API on z/OS -> sysconf-based core
+###   count, affinity ops report unsupported.
+### - getrandom/wide/typed-builder/fs2/uuid: z/OS overlays.
+
+export ZOPEN_PROJECT_NAME="libafl"
+export ZOPEN_BUILD_LINE="STABLE"
+export ZOPEN_STABLE_URL="https://github.com/AFLplusplus/LibAFL.git"
+export ZOPEN_STABLE_TAG="${LIBAFL_VERSION}"
+export ZOPEN_STABLE_DEPS="coreutils zoslib tar git"
+export ZOPEN_DEV_URL="https://github.com/AFLplusplus/LibAFL.git"
+export ZOPEN_DEV_DEPS="coreutils zoslib tar git"
+export ZOPEN_CATEGORIES="development"
+export ZOPEN_RUNTIME_DEPS=""
+
+export ZOPEN_MAKE="zopen_custom_build"
+export ZOPEN_CHECK="zopen_check"
+export ZOPEN_INSTALL="zopen_install_all"
+export ZOPEN_COMP=skip
+export ZOPEN_BOOTSTRAP="skip"
+export ZOPEN_CONFIGURE=skip
+
+ZOS_CLANGXX="${ZOS_CLANGXX:-clang++}"
+ZOS_CLANG="${ZOS_CLANG:-clang}"
+
+# Always prefer the port-shipped zopen-lop-lib; resolve via BASH_SOURCE
+# (= this buildenv's port dir), NOT $MYDIR (= zopen-build's own dir).
+ZOPEN_LOP_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/zopen-lop-lib"
+_SITE_ENV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lop-env.local"
+[ -f "${_SITE_ENV}" ] && . "${_SITE_ENV}"
+
+if [ -z "${LOP_HOST}" ] || [ "${LOP_HOST}" = "user@lop-host.example.com" ]; then
+  printError "LOP_HOST is not set. Copy lop-env.example to lop-env.local and fill it in (or export LOP_HOST)."
+  return 4
+fi
+
+export LOP_HOST="${LOP_HOST:-user@lop-host.example.com}"
+export LOP_SSH_OPTS="${LOP_SSH_OPTS:--o HostKeyAlgorithms=rsa-sha2-512,rsa-sha2-256 -o ConnectTimeout=15}"
+export LOP_SSH_OPTS_EXTRA="${LOP_SSH_OPTS_EXTRA:-}"
+export LOP_RUSTC="${LOP_RUSTC:-/gsa/rtpgsa-p11/09/rustcross/v186/lop/rustcross/260610/usr/local/bin/rustc}"
+export LOP_CARGO="${LOP_CARGO:-/path/to/toolchain/bin/cargo}"
+export LOP_CARGO_HOME_BIN="${LOP_CARGO_HOME_BIN:-/path/to/toolchain/bin}"
+export LOP_LLVM_BIN="${LOP_LLVM_BIN:-/gsa/rtpgsa-p11/09/rustcross/v186/lop/llvm/bin}"
+export RUST_TARGET="${RUST_TARGET:-s390x-ibm-zos}"
+
+. "${ZOPEN_LOP_LIB}"
+
+ZOPEN_LOP_SUPPORT_DIR="${ZOPEN_LOP_SUPPORT_DIR:-$(dirname "${ZOPEN_LOP_LIB}")/lop-support}"
+
+zopen_compile_lop_shims() {
+  local f
+  for f in "${ZOPEN_LOP_SUPPORT_DIR}"/*.c; do
+    [ -f "${f}" ] || continue
+    "${ZOS_CLANG}" -mzos-target=zosv2r5 -march=z13 -fzos-le-char-mode=ascii \
+      -c "${f}" -o "${f%.c}.o" || return 4
+  done
+  return 0
+}
+
+zopen_get_version() {
+  echo "${LIBAFL_VERSION}"
+}
+
+zopen_init() {
+
+  lop_check || return 4
+
+  LA_PORT_DIR=$(cd .. && pwd)
+  echo "[INFO] Packaging libafl sources for LoP..."
+  SRC_TARBALL="/tmp/libafl_src_$$.tar"
+  GTAR="${TAR_HOME:+${TAR_HOME}/bin/gtar}"
+  [ -x "${GTAR}" ] || GTAR="$(command -v gtar 2>/dev/null)"
+  [ -x "${GTAR}" ] || for _t in "$(command -v tar 2>/dev/null)" "${TAR_HOME:+${TAR_HOME}/altbin/tar}"; do
+    [ -n "${_t}" ] && [ -x "${_t}" ] || continue
+    if "${_t}" --version 2>/dev/null | grep -q "GNU tar"; then GTAR="${_t}"; break; fi
+  done
+  [ -n "${GTAR}" ] || { printError "GNU tar not found (needed for --exclude)"; return 4; }
+  "${GTAR}" cf "${SRC_TARBALL}" --exclude=.git --exclude=target . || {
+    printError "failed to create source tarball"; return 4
+  }
+
+  ${LOP_SSH} "${LOP_HOST}" "rm -rf ${LOP_WORK_DIR} && mkdir -p ${LOP_WORK_DIR}" || return 4
+  lop_put_file "${SRC_TARBALL}" "${LOP_WORK_DIR}/src.tar" || { rm -f "${SRC_TARBALL}"; return 4; }
+  rm -f "${SRC_TARBALL}"
+
+  echo "[INFO] Building libafl + baby_fuzzer on LoP..."
+  if ! lop_libafl_build; then
+    printError "libafl build on LoP failed"
+    lop_cleanup
+    return 4
+  fi
+
+  mkdir -p lib
+  NOBJS=$(lop_rust_retrieve "lib/libafl_all.a") || {
+    printError "object retrieval failed"
+    lop_cleanup
+    return 4
+  }
+  echo "[INFO] ${NOBJS} GOFF objects archived"
+  lop_cleanup force
+
+  echo "[INFO] Linking libafl-baby-fuzzer binary on z/OS..."
+
+  zopen_compile_lop_shims || { printError "failed to compile link shims"; return 4; }
+
+  cat > rust_alloc_shims.c <<'SHIMEOF'
+#define _XOPEN_SOURCE 600
+#include <stdlib.h>
+#include <string.h>
+void *__rust_alloc(unsigned long size, unsigned long align) {
+    void *p = 0;
+    if (posix_memalign(&p, align > 8 ? align : 8, size) != 0) return 0;
+    return p;
+}
+void __rust_dealloc(void *ptr, unsigned long s, unsigned long a) { free(ptr); }
+void *__rust_alloc_zeroed(unsigned long size, unsigned long align) {
+    void *p = __rust_alloc(size, align);
+    if (p) memset(p, 0, size);
+    return p;
+}
+void *__rust_realloc(void *ptr, unsigned long s, unsigned long a, unsigned long n) {
+    void *p = __rust_alloc(n, a);
+    if (p) { memcpy(p, ptr, n); free(ptr); }
+    return p;
+}
+SHIMEOF
+  chtag -tc ISO8859-1 rust_alloc_shims.c 2>/dev/null
+  "${ZOS_CLANG}" -mzos-target=zosv2r5 -march=z13 -fzos-le-char-mode=ascii \
+    -c rust_alloc_shims.c -o rust_alloc_shims.o || return 4
+
+  # Link with DIRECT object files (binder archive index is unreliable for
+  # large object sets).
+  rm -rf objflat && mkdir -p objflat
+  (cd objflat && ar x "${LA_PORT_DIR}/libafl/lib/libafl_all.a") || {
+    printError "failed to extract objects from libafl_all.a"; return 4
+  }
+  chtag -r objflat/*.o 2>/dev/null
+  NOBJ=$(ls objflat/*.o 2>/dev/null | wc -l)
+  [ "${NOBJ}" -gt 0 ] || { printError "no objects extracted"; return 4; }
+  echo "[INFO] Linking ${NOBJ} direct GOFF objects"
+
+  "${ZOS_CLANGXX}" -mzos-target=zosv2r5 -march=z13 -fzos-le-char-mode=ascii \
+    -o libafl-baby-fuzzer objflat/*.o rust_alloc_shims.o \
+    -L"${ZOSLIB_HOME}/lib" -lzoslib \
+    -Wl,-x,"${ZOPEN_LOP_SUPPORT_DIR}/libunwind.x" \
+    "${ZOPEN_LOP_SUPPORT_DIR}/zos_shims.o" \
+    "${ZOPEN_LOP_SUPPORT_DIR}/user_shims.o" \
+    "${ZOPEN_LOP_SUPPORT_DIR}/mlock_shims.o" || {
+    printError "failed to link libafl-baby-fuzzer"
+    return 4
+  }
+  rm -rf objflat rust_alloc_shims.c rust_alloc_shims.o
+  chmod 755 libafl-baby-fuzzer
+  ls -lh libafl-baby-fuzzer
+  return 0
+}
+
+lop_libafl_build() {
+  ${LOP_SSH} "${LOP_HOST}" \
+    WORK_DIR="${LOP_WORK_DIR}" \
+    RUSTC_BIN="${LOP_RUSTC}" \
+    CARGO_BIN="${LOP_CARGO}" \
+    CARGO_HOME_BIN="${LOP_CARGO_HOME_BIN}" \
+    RUST_TARGET_TRIPLE="${RUST_TARGET}" \
+    LLVM_AR_BIN="${LOP_LLVM_BIN}/llvm-ar" \
+    LLC_BIN="${LOP_LLVM_BIN}/llc" \
+    bash <<'LOP_LA_EOF'
+set -e
+cd "$WORK_DIR"
+mkdir -p src && tar xf src.tar -C src
+cd src
+
+export PATH="$CARGO_HOME_BIN:$PATH"
+export RUSTC="$RUSTC_BIN"
+
+# The z/OS source changes (feature gates, z/OS core_affinity section,
+# baby_fuzzer overlay wiring, lto=false) are applied by zopen-build from
+# patches/zos.patch; the [patch.crates-io] overlay paths in the patch use
+# @RUST_OVERLAYS@ which is rewritten to the LoP user's overlay dir here.
+sed -i "s|@RUST_OVERLAYS@|${RUST_OVERLAYS:-$HOME/rust_overlays}|g" \
+  fuzzers/baby/baby_fuzzer/Cargo.toml 2>/dev/null || true
+
+# fresh resolution so the [patch.crates-io] overlays apply from the start
+rm -f fuzzers/baby/baby_fuzzer/Cargo.lock
+
+echo "[LoP] cargo build --release baby_fuzzer (final host-link failure is EXPECTED)"
+"$CARGO_BIN" build --release --target "$RUST_TARGET_TRIPLE" \
+  --ignore-rust-version \
+  --manifest-path fuzzers/baby/baby_fuzzer/Cargo.toml \
+  > /tmp/libafl_cargo.log 2>&1 || true
+
+T="$WORK_DIR/src/fuzzers/baby/baby_fuzzer/target/$RUST_TARGET_TRIPLE/release"
+find "$T" -name "*rcgu.o" | grep -q . || {
+  echo "[LoP] ERROR: baby_fuzzer bin objects missing"
+  grep -E "^error" /tmp/libafl_cargo.log | head -20
+  exit 1
+}
+# compile errors (not just the expected final host-link failure) are fatal:
+grep -qE "^error\[E" /tmp/libafl_cargo.log && {
+  echo "[LoP] ERROR: compile errors"; grep -E "^error" /tmp/libafl_cargo.log | head; exit 1; } || true
+
+SYSROOT=$("$RUSTC_BIN" --print sysroot)
+mkdir -p "$WORK_DIR/objflat"
+i=0
+for lib in "$T"/deps/*.rlib; do
+  [ -f "$lib" ] || continue
+  d="$WORK_DIR/x$i"; mkdir -p "$d"
+  (cd "$d" && "$LLVM_AR_BIN" x "$lib" 2>/dev/null || true)
+  i=$((i+1))
+done
+for lib in "$SYSROOT"/lib/rustlib/$RUST_TARGET_TRIPLE/lib/*.rlib; do
+  case "$lib" in *.old) continue;; esac
+  d="$WORK_DIR/x$i"; mkdir -p "$d"
+  (cd "$d" && "$LLVM_AR_BIN" x "$lib" 2>/dev/null || true)
+  i=$((i+1))
+done
+for lrc_d in "$WORK_DIR"/x*; do
+  [ -d "$lrc_d" ] || continue
+  for f in "$lrc_d"/*.o; do
+    [ -f "$f" ] || continue
+    m=$(xxd -p -l 2 "$f" 2>/dev/null || echo xx)
+    if [ "$m" = "4243" ]; then
+      "$LLC_BIN" -mtriple=$RUST_TARGET_TRIPLE -relocation-model=pic -filetype=obj -o "$WORK_DIR/objflat/$(basename $lrc_d)_$(basename $f)" "$f"
+    elif [ "$m" = "03f0" ]; then
+      cp "$f" "$WORK_DIR/objflat/$(basename $lrc_d)_$(basename $f)"
+    fi
+  done
+done
+find "$T" -name "*.rcgu.o" | while read f; do
+  m=$(xxd -p -l 2 "$f")
+  if [ "$m" = "4243" ]; then
+    "$LLC_BIN" -mtriple=$RUST_TARGET_TRIPLE -relocation-model=pic -filetype=obj -o "$WORK_DIR/objflat/bin_$(basename $f)" "$f"
+  elif [ "$m" = "03f0" ]; then
+    cp "$f" "$WORK_DIR/objflat/bin_$(basename $f)"
+  fi
+done
+rm -rf "$WORK_DIR"/x*
+N=$(ls "$WORK_DIR"/objflat/*.o | wc -l)
+echo "[LoP] collected $N GOFF objects"
+[ "$N" -gt 0 ] || { echo "[LoP] ERROR: no objects collected"; exit 1; }
+tar czf "$WORK_DIR/objects.tar.gz" --owner=0 --group=0 --numeric-owner -C "$WORK_DIR/objflat" .
+echo "[LoP] LOP_LIBAFL_BUILD_DONE"
+LOP_LA_EOF
+}
+
+zopen_check() {
+  LA_PORT_DIR=$(cd .. && pwd)
+  CHECK_SH="${LA_PORT_DIR}/patches/smoke_test.sh"
+  [ -f "${CHECK_SH}" ] || { echo "[INFO] no smoke test script; skipping"; return 0; }
+  LIBPATH="${ZOSLIB_HOME}/lib:${LIBPATH}" bash "${CHECK_SH}" ./libafl-baby-fuzzer || return 1
+  return 0
+}
+
+zopen_check_results() {
+  dir="$1"
+  pfx="$2"
+  chk="$1/$2_check.log"
+  passed=$(grep -c "SMOKE_TOTAL=1 ok" "${chk}" 2>/dev/null); passed=${passed:-0}
+  runs=$(grep -c "SMOKE_TOTAL=" "${chk}" 2>/dev/null); runs=${runs:-0}
+  failures=$((runs - passed))
+  echo "actualFailures:${failures}"
+  echo "totalTests:${runs}"
+  echo "expectedFailures:0"
+  echo "expectedTotalTests:1"
+}
+
+zopen_custom_build() {
+  # the binary was linked in zopen_init
+  [ -x ./libafl-baby-fuzzer ] || { printError "libafl-baby-fuzzer binary missing (zopen_init failed?)"; return 1; }
+  return 0
+}
+
+zopen_install_all() {
+  # 1. demo binary
+  mkdir -p "${ZOPEN_INSTALL_DIR}/bin"
+  cp ./libafl-baby-fuzzer "${ZOPEN_INSTALL_DIR}/bin/libafl-baby-fuzzer"
+  chmod 755 "${ZOPEN_INSTALL_DIR}/bin/libafl-baby-fuzzer"
+
+  # 2. patched crate sources for downstream [patch.crates-io] use
+  SRC_DIR="$(cd .. && pwd)/libafl"
+  DEST="${ZOPEN_INSTALL_DIR}/share/rust-zos/libafl"
+  mkdir -p "${DEST}"
+  (cd "${SRC_DIR}" && ${GTAR:-tar} cf - \
+      --exclude=.git --exclude=target --exclude=fuzzers \
+      crates Cargo.toml Cargo.lock README.md LICENSE-APACHE LICENSE-MIT \
+      2>/dev/null) | (cd "${DEST}" && ${GTAR:-tar} xf -)
+  return 0
+}
