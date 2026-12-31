@@ -74,11 +74,11 @@ export RUST_TARGET="${RUST_TARGET:-s390x-ibm-zos}"
 ZOPEN_LOP_SUPPORT_DIR="${ZOPEN_LOP_SUPPORT_DIR:-$(dirname "${ZOPEN_LOP_LIB}")/lop-support}"
 
 zopen_compile_lop_shims() {
-  local f
-  for f in "${ZOPEN_LOP_SUPPORT_DIR}"/*.c; do
-    [ -f "${f}" ] || continue
+  # NOTE: no `local` -- zopen-build's shell does not support it (FSUM7351)
+  for _f in "${ZOPEN_LOP_SUPPORT_DIR}"/*.c; do
+    [ -f "${_f}" ] || continue
     "${ZOS_CLANG}" -mzos-target=zosv2r5 -march=z13 -fzos-le-char-mode=ascii \
-      -c "${f}" -o "${f%.c}.o" || return 4
+      -c "${_f}" -o "${_f%.c}.o" || return 4
   done
   return 0
 }
@@ -92,6 +92,7 @@ zopen_init() {
   lop_check || return 4
 
   LA_PORT_DIR=$(cd .. && pwd)
+  LA_CODE_DIR=$(pwd)
   echo "[INFO] Packaging libafl sources for LoP..."
   SRC_TARBALL="/tmp/libafl_src_$$.tar"
   GTAR="${TAR_HOME:+${TAR_HOME}/bin/gtar}"
@@ -157,7 +158,7 @@ SHIMEOF
   # Link with DIRECT object files (binder archive index is unreliable for
   # large object sets).
   rm -rf objflat && mkdir -p objflat
-  (cd objflat && ar x "${LA_PORT_DIR}/libafl/lib/libafl_all.a") || {
+  (cd objflat && ar x "${LA_CODE_DIR}/lib/libafl_all.a") || {
     printError "failed to extract objects from libafl_all.a"; return 4
   }
   chtag -r objflat/*.o 2>/dev/null
@@ -291,6 +292,7 @@ zopen_check_results() {
 }
 
 zopen_custom_build() {
+  LA_CODE_DIR="$(pwd)"
   # the binary was linked in zopen_init
   [ -x ./libafl-baby-fuzzer ] || { printError "libafl-baby-fuzzer binary missing (zopen_init failed?)"; return 1; }
   return 0

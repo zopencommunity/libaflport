@@ -1,3 +1,16 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3e2983e..26e0785 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -144,7 +144,7 @@ libipt = { version = "0.4.0", features = ["libipt_master"] }
+ log = "0.4.33"
+ meminterval = "0.4.2"
+ mimalloc = { version = "0.1.52", default-features = false }
+-nix = { version = "0.31.3", default-features = false }
++nix = { version = "0.32", default-features = false }
+ num_enum = { version = "0.7.6", default-features = false }
+ num-traits = { version = "0.2.19", default-features = false }
+ paste = "1.0.15"
 diff --git a/crates/build_id2/src/lib.rs b/crates/build_id2/src/lib.rs
 index 2394822..0da8816 100644
 --- a/crates/build_id2/src/lib.rs
@@ -8,7 +21,7 @@ index 2394822..0da8816 100644
  //! (C) Alec Mocatta <alec@mocatta.net> under license MIT or Apache 2
  //!
 diff --git a/crates/core_affinity2/src/lib.rs b/crates/core_affinity2/src/lib.rs
-index 3bc48ca..44a5ced 100644
+index 017e64c..f38bddc 100644
 --- a/crates/core_affinity2/src/lib.rs
 +++ b/crates/core_affinity2/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -16,7 +29,7 @@ index 3bc48ca..44a5ced 100644
  //! This crate manages CPU affinities.
  //!
  //! ## Example
-@@ -535,7 +536,7 @@ mod haiku {
+@@ -536,7 +537,7 @@ mod haiku {
      #[expect(clippy::unnecessary_wraps)]
      pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
          Ok((0..(usize::from(available_parallelism()?)))
@@ -25,7 +38,7 @@ index 3bc48ca..44a5ced 100644
              .collect::<Vec<_>>())
      }
  }
-@@ -818,7 +819,7 @@ mod apple {
+@@ -819,7 +820,7 @@ mod apple {
  
      pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
          Ok((0..(usize::from(available_parallelism()?)))
@@ -34,7 +47,7 @@ index 3bc48ca..44a5ced 100644
              .collect::<Vec<_>>())
      }
  
-@@ -942,7 +943,7 @@ mod netbsd {
+@@ -941,7 +942,7 @@ mod netbsd {
  
      pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
          Ok((0..(usize::from(available_parallelism()?)))
@@ -43,7 +56,7 @@ index 3bc48ca..44a5ced 100644
              .collect::<Vec<_>>())
      }
  
-@@ -1040,7 +1041,7 @@ mod openbsd {
+@@ -1039,7 +1040,7 @@ mod openbsd {
  
      pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
          Ok((0..(usize::from(available_parallelism()?)))
@@ -52,7 +65,7 @@ index 3bc48ca..44a5ced 100644
              .collect::<Vec<_>>())
      }
  
-@@ -1087,7 +1088,7 @@ mod solaris {
+@@ -1086,7 +1087,7 @@ mod solaris {
      #[expect(clippy::unnecessary_wraps)]
      pub fn get_core_ids() -> Result<Vec<CoreId>, Error> {
          Ok((0..(usize::from(available_parallelism()?)))
@@ -61,8 +74,8 @@ index 3bc48ca..44a5ced 100644
              .collect::<Vec<_>>())
      }
  
-@@ -1193,3 +1194,27 @@ mod tests {
-         .unwrap();
+@@ -1175,3 +1176,27 @@ mod tests {
+         assert_eq!(affinity, ids[0]);
      }
  }
 +
@@ -99,7 +112,7 @@ index b4d0d00..a6d1f5c 100644
   * Everything for your exception and signal handling needs
   */
 diff --git a/crates/fast_rands/src/lib.rs b/crates/fast_rands/src/lib.rs
-index 16b9031..98472c5 100644
+index c2a07ef..e8f63d1 100644
 --- a/crates/fast_rands/src/lib.rs
 +++ b/crates/fast_rands/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -107,21 +120,8 @@ index 16b9031..98472c5 100644
  //! The fast random number generators of `LibAFL`
  #![doc = include_str!("../README.md")]
  /*! */
-diff --git a/crates/fast_rands/src/loaded_dice.rs b/crates/fast_rands/src/loaded_dice.rs
-index 48759a7..72b419f 100644
---- a/crates/fast_rands/src/loaded_dice.rs
-+++ b/crates/fast_rands/src/loaded_dice.rs
-@@ -106,7 +106,7 @@ impl LoadedDiceSampler {
-         let index = rand.below_or_zero(len);
-         let coin = rand.next_float();
-         let entry = self.entries[index];
--        core::hint::select_unpredictable(coin >= entry.prob_of_val, entry.alias, index)
-+        if coin >= entry.prob_of_val { entry.alias } else { index }
-     }
- 
-     /// Create the table for this [`LoadedDiceSampler`] in `O(n)` via Vose's alias method.
 diff --git a/crates/libafl/src/lib.rs b/crates/libafl/src/lib.rs
-index 5c5ae1c..606f761 100644
+index 9ea7dec..fbc9ac5 100644
 --- a/crates/libafl/src/lib.rs
 +++ b/crates/libafl/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -139,7 +139,7 @@ index 326baf3..37ecc6c 100644
  
  use core::fmt::Debug;
 diff --git a/crates/libafl_asan/libafl_asan_libc/src/lib.rs b/crates/libafl_asan/libafl_asan_libc/src/lib.rs
-index 7cae07d..1288869 100644
+index 8ed7ebb..005d209 100644
 --- a/crates/libafl_asan/libafl_asan_libc/src/lib.rs
 +++ b/crates/libafl_asan/libafl_asan_libc/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -148,7 +148,7 @@ index 7cae07d..1288869 100644
  use core::ffi::{c_char, c_void};
  #[cfg(all(not(feature = "test"), not(test)))]
 diff --git a/crates/libafl_asan/src/lib.rs b/crates/libafl_asan/src/lib.rs
-index 009d60c..ed0a4e2 100644
+index 854d593..5cede67 100644
 --- a/crates/libafl_asan/src/lib.rs
 +++ b/crates/libafl_asan/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -156,8 +156,20 @@ index 009d60c..ed0a4e2 100644
  //! # asan
  //!
  //! `asan` is a library intended to be used by a guest running in QEMU to
+diff --git a/crates/libafl_bolts/Cargo.toml b/crates/libafl_bolts/Cargo.toml
+index 81b9d2c..48c645a 100644
+--- a/crates/libafl_bolts/Cargo.toml
++++ b/crates/libafl_bolts/Cargo.toml
+@@ -59,7 +59,6 @@ std = [
+   "serial_test",
+   "shmem_providers/std",
+   "simd",
+-  "uds",
+ ]
+ 
+ ## Enables all features that allocate in `no_std`
 diff --git a/crates/libafl_bolts/src/lib.rs b/crates/libafl_bolts/src/lib.rs
-index 3b34db0..c35fae0 100644
+index ad5d644..0606e11 100644
 --- a/crates/libafl_bolts/src/lib.rs
 +++ b/crates/libafl_bolts/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -165,6 +177,42 @@ index 3b34db0..c35fae0 100644
  /*!
   * Welcome to `LibAFL_bolts`
   */
+diff --git a/crates/libafl_bolts/src/simd.rs b/crates/libafl_bolts/src/simd.rs
+index 53b0b08..8975a53 100644
+--- a/crates/libafl_bolts/src/simd.rs
++++ b/crates/libafl_bolts/src/simd.rs
+@@ -243,12 +243,12 @@ pub trait VectorType {
+ impl VectorType for wide::u8x16 {
+     const N: usize = Self::LANES as usize;
+     const ZERO: Self = Self::ZERO;
+-    const ONE: Self = Self::new([0x1u8; Self::N]);
+-    const EIGHTY: Self = Self::new([0x80u8; Self::N]);
++    const ONE: Self = Self::from_array([0x1u8; Self::N]);
++    const EIGHTY: Self = Self::from_array([0x80u8; Self::N]);
+ 
+     #[inline]
+     fn from_slice(arr: &[u8]) -> Self {
+-        Self::new(arr[0..Self::N].try_into().unwrap())
++        Self::from_array(arr[0..Self::N].try_into().unwrap())
+     }
+ 
+     fn novelties(hist: &[u8], map: &[u8], base: usize, novelties: &mut Vec<usize>) {
+@@ -283,12 +283,12 @@ impl VectorType for wide::u8x16 {
+ impl VectorType for wide::u8x32 {
+     const N: usize = Self::LANES as usize;
+     const ZERO: Self = Self::ZERO;
+-    const ONE: Self = Self::new([0x1u8; Self::N]);
+-    const EIGHTY: Self = Self::new([0x80u8; Self::N]);
++    const ONE: Self = Self::from_array([0x1u8; Self::N]);
++    const EIGHTY: Self = Self::from_array([0x80u8; Self::N]);
+ 
+     #[inline]
+     fn from_slice(arr: &[u8]) -> Self {
+-        Self::new(arr[0..Self::N].try_into().unwrap())
++        Self::from_array(arr[0..Self::N].try_into().unwrap())
+     }
+ 
+     fn novelties(hist: &[u8], map: &[u8], base: usize, novelties: &mut Vec<usize>) {
 diff --git a/crates/libafl_build/src/lib.rs b/crates/libafl_build/src/lib.rs
 index c7e2110..775cb27 100644
 --- a/crates/libafl_build/src/lib.rs
@@ -184,7 +232,7 @@ index bd46d5b..e8b13da 100644
  #![doc = include_str!("../README.md")]
  /*! */
 diff --git a/crates/libafl_core/src/lib.rs b/crates/libafl_core/src/lib.rs
-index 5b88306..b6fdf78 100644
+index afabff1..c19da6c 100644
 --- a/crates/libafl_core/src/lib.rs
 +++ b/crates/libafl_core/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -202,7 +250,7 @@ index b976874..32a81ff 100644
  #![doc = include_str!("../README.md")]
  #![no_std]
 diff --git a/crates/libafl_frida/src/lib.rs b/crates/libafl_frida/src/lib.rs
-index 3d9fd67..20a552b 100644
+index 4cf078b..f63a243 100644
 --- a/crates/libafl_frida/src/lib.rs
 +++ b/crates/libafl_frida/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -220,7 +268,7 @@ index 85f7ab7..423cf95 100644
  //!
  //! This crate interacts with the host kernel to drive Intel PT: on Linux through perf, on Windows
 diff --git a/crates/libafl_libfuzzer/runtime/src/lib.rs b/crates/libafl_libfuzzer/runtime/src/lib.rs
-index 996eae3..e398edc 100644
+index 175d351..e0ffccd 100644
 --- a/crates/libafl_libfuzzer/runtime/src/lib.rs
 +++ b/crates/libafl_libfuzzer/runtime/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -345,8 +393,20 @@ index 7408454..2ffeec6 100644
  #![doc = include_str!("../README.md")]
  /*!
  This crate provides unicorn emulation for `LibAFL`.
+diff --git a/crates/ll_mp/Cargo.toml b/crates/ll_mp/Cargo.toml
+index 8501d8a..8234936 100644
+--- a/crates/ll_mp/Cargo.toml
++++ b/crates/ll_mp/Cargo.toml
+@@ -32,7 +32,6 @@ std = [
+   "exceptional/std",
+   "hostname",
+   "libafl_core/std",
+-  "nix",
+   "no_std_time/std",
+   "serial_test",
+   "shmem_providers/std",
 diff --git a/crates/ll_mp/src/lib.rs b/crates/ll_mp/src/lib.rs
-index 66f94bc..fa8f7db 100644
+index 94b816a..fa7ada1 100644
 --- a/crates/ll_mp/src/lib.rs
 +++ b/crates/ll_mp/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -354,8 +414,26 @@ index 66f94bc..fa8f7db 100644
  /*!
  A library for low level message passing
  
+@@ -149,7 +150,7 @@ use exceptional::windows_exceptions::{CtrlHandler, setup_ctrl_handler};
+ use libafl_core::IP_LOCALHOST;
+ use libafl_core::{ClientId, Error, format};
+ #[cfg(all(unix, feature = "std"))]
+-#[cfg(not(any(target_os = "solaris", target_os = "illumos")))]
++#[cfg(not(any(target_os = "solaris", target_os = "illumos", target_os = "zos")))]
+ use nix::sys::socket;
+ #[cfg(feature = "std")]
+ use no_std_time::current_time;
+@@ -513,7 +514,7 @@ fn tcp_bind(port: u16) -> Result<TcpListener, Error> {
+     })?;
+ 
+     #[cfg(unix)]
+-    #[cfg(not(any(target_os = "solaris", target_os = "illumos")))]
++    #[cfg(not(any(target_os = "solaris", target_os = "illumos", target_os = "zos")))]
+     socket::setsockopt(&listener, socket::sockopt::ReuseAddr, &true)?;
+ 
+     Ok(listener)
 diff --git a/crates/minibsod/src/lib.rs b/crates/minibsod/src/lib.rs
-index 09bcbd3..ee3cc31 100644
+index 15d2c94..f0b10c8 100644
 --- a/crates/minibsod/src/lib.rs
 +++ b/crates/minibsod/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -364,7 +442,7 @@ index 09bcbd3..ee3cc31 100644
  //! It dumps all important registers and prints a stacktrace.
  #![doc = include_str!("../README.md")]
 diff --git a/crates/no_std_time/src/lib.rs b/crates/no_std_time/src/lib.rs
-index 4df79d5..3ba656b 100644
+index dcbd715..45bf858 100644
 --- a/crates/no_std_time/src/lib.rs
 +++ b/crates/no_std_time/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -382,7 +460,7 @@ index a186665..2a6ecb7 100644
  #![cfg_attr(feature = "document-features", doc = document_features::document_features!())]
  #![doc = include_str!("../README.md")]
 diff --git a/crates/ownedref/src/lib.rs b/crates/ownedref/src/lib.rs
-index 5cb77cb..e19ed39 100644
+index 014a1c4..67c1cc2 100644
 --- a/crates/ownedref/src/lib.rs
 +++ b/crates/ownedref/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -399,8 +477,20 @@ index da3b8e7..f6b014e 100644
  //! A map that can retrieve values by type - and is `Serde` serializable.
  #![doc = include_str!("../README.md")]
  /*! */
+diff --git a/crates/shmem_providers/Cargo.toml b/crates/shmem_providers/Cargo.toml
+index d466fad..3921cf3 100644
+--- a/crates/shmem_providers/Cargo.toml
++++ b/crates/shmem_providers/Cargo.toml
+@@ -30,7 +30,6 @@ document-features = ["dep:document-features"]
+ std = [
+   "alloc",
+   "libafl_core/std",
+-  "uds",
+   "nix",
+   "libafl_core/nix",
+   "serial_test",
 diff --git a/crates/shmem_providers/src/lib.rs b/crates/shmem_providers/src/lib.rs
-index 1fdf879..fbabd04 100644
+index 36823d6..b6303a5 100644
 --- a/crates/shmem_providers/src/lib.rs
 +++ b/crates/shmem_providers/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -408,8 +498,48 @@ index 1fdf879..fbabd04 100644
  //! A generic shared memory region to be used by any functions (queues or feedbacks
  //! too.)
  #![doc = include_str!("../README.md")]
+@@ -57,7 +58,7 @@ pub use libafl_core::Error;
+ 
+ #[cfg(all(unix, feature = "std"))]
+ pub mod pipes;
+-#[cfg(all(feature = "std", unix, not(target_os = "haiku")))]
++#[cfg(all(feature = "std", unix, not(target_os = "haiku"), not(target_os = "zos")))]
+ pub mod unix_shmem_server;
+ 
+ #[cfg(feature = "alloc")]
+@@ -91,6 +92,7 @@ pub use win32_shmem::{Win32ShMem, Win32ShMemProvider};
+ #[cfg(all(unix, feature = "std", not(target_os = "haiku")))]
+ use crate::pipes::Pipe;
+ #[cfg(all(feature = "std", unix, not(target_os = "haiku")))]
++#[cfg(not(target_os = "zos"))]
+ pub use crate::unix_shmem_server::{ServedShMem, ServedShMemProvider, ShMemService};
+ 
+ /// The standard sharedmem provider
+@@ -160,9 +162,12 @@ pub type StdServedShMemProvider = RcShMemProvider<ServedShMemProvider<MmapShMemP
+ #[cfg(all(
+     feature = "std",
+     unix,
+-    not(any(target_os = "android", target_vendor = "apple", target_os = "haiku"))
++    not(any(target_os = "android", target_vendor = "apple", target_os = "haiku", target_os = "zos"))
+ ))]
+ pub type StdServedShMemProvider = RcShMemProvider<ServedShMemProvider<MmapShMemProvider>>;
++/// z/OS has no unix domain socket shmem server; serve-less provider only
++#[cfg(all(feature = "std", target_os = "zos"))]
++pub type StdServedShMemProvider = RcShMemProvider<MmapShMemProvider>;
+ 
+ /// Description of a shared map.
+ /// May be used to restore the map by id.
+@@ -716,7 +721,7 @@ where
+     }
+ }
+ 
+-#[cfg(all(unix, feature = "std", not(target_os = "haiku")))]
++#[cfg(all(unix, feature = "std", not(any(target_os = "haiku", target_os = "zos"))))]
+ impl<SP> RcShMemProvider<ServedShMemProvider<SP>> {
+     /// Forward to `ServedShMemProvider::on_restart`
+     pub fn on_restart(&mut self) {
 diff --git a/crates/tuple_list_ex/src/lib.rs b/crates/tuple_list_ex/src/lib.rs
-index 35c5c0c..c5d37d7 100644
+index edda111..3fcc4b7 100644
 --- a/crates/tuple_list_ex/src/lib.rs
 +++ b/crates/tuple_list_ex/src/lib.rs
 @@ -1,3 +1,4 @@
@@ -418,7 +548,7 @@ index 35c5c0c..c5d37d7 100644
  #![doc = include_str!("../README.md")]
  /*! */
 diff --git a/fuzzers/baby/baby_fuzzer/Cargo.toml b/fuzzers/baby/baby_fuzzer/Cargo.toml
-index 1016a8f..c8c288f 100644
+index cba0eaa..d119c7d 100644
 --- a/fuzzers/baby/baby_fuzzer/Cargo.toml
 +++ b/fuzzers/baby/baby_fuzzer/Cargo.toml
 @@ -17,13 +17,24 @@ panic = "abort"
@@ -432,11 +562,11 @@ index 1016a8f..c8c288f 100644
  debug = true
  
  [dependencies]
- env_logger = "0.11.13"
+ env_logger = "0.11.11"
 -libafl = { path = "../../../crates/libafl", features = ["tui_monitor"] }
 +libafl = { path = "../../../crates/libafl" }
  libafl_bolts = { path = "../../../crates/libafl_bolts" }
- log = { version = "0.4.35", features = ["release_max_level_info"] }
+ log = { version = "0.4.33", features = ["release_max_level_info"] }
 +
 +[patch.crates-io]
 +libc = { path = "@RUST_OVERLAYS@/libc-zos" }
@@ -449,7 +579,7 @@ index 1016a8f..c8c288f 100644
 +nix = { path = "@RUST_OVERLAYS@/nix-zos" }
 +uuid = { path = "@RUST_OVERLAYS@/uuid-zos" }
 diff --git a/fuzzers/baby/baby_fuzzer/src/main.rs b/fuzzers/baby/baby_fuzzer/src/main.rs
-index 41c0643..1ab2fcb 100644
+index 2cb74bc..9939519 100644
 --- a/fuzzers/baby/baby_fuzzer/src/main.rs
 +++ b/fuzzers/baby/baby_fuzzer/src/main.rs
 @@ -32,7 +32,29 @@ fn signals_set(idx: usize) {
